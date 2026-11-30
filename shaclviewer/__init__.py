@@ -108,6 +108,20 @@ def _is_select_query(query):
         return False
 
 
+def _canonical_path(resolved):
+    """The path of a resolved directory relative to the shapes directory, in
+    the form used in URLs (e.g., '/LUBM'; '/' for the shapes directory).
+
+    The value of the `path` parameter must not be used to build pages or links:
+    it is not normalized, so '/LUBM"><img src=x onerror=...>/../LUBM' is
+    accepted as the existing directory '/LUBM', yet contains whatever the
+    sender of the link put into it. This value is derived from the directory
+    that was resolved and thus only contains the names of existing directories.
+    """
+    relative = os.path.relpath(resolved, _shapes_dir())
+    return '/' if relative == '.' else '/' + relative.replace(os.sep, '/')
+
+
 def _shaclapi_params():
     """Build the parameters for the shaclAPI from the request.
 
@@ -164,40 +178,39 @@ def _graph_to_json(graph):
 
 @bp.route("/graph3d")
 def graph3d():
-    path = request.args.get('path')
+    shapes_path = _resolve_shapes_path(request.args.get('path'))
     shape_parser = ShapeParser()
-    graph = shape_parser.parse_shapes_from_dir(_resolve_shapes_path(path) + '/')
+    graph = shape_parser.parse_shapes_from_dir(shapes_path + '/')
     prettify_graph(graph)
 
     return render_template(
         'shaclviewer/graph_3d.jinja2',
         graph_json=_graph_to_json(graph),
+        path=_canonical_path(shapes_path),
         endpoints=_allowed_endpoints(),
     )
 
 
 @bp.route("/graph2d")
 def graph2d():
-    path = request.args.get('path')
+    shapes_path = _resolve_shapes_path(request.args.get('path'))
     shape_parser = ShapeParser()
-    graph = shape_parser.parse_shapes_from_dir(_resolve_shapes_path(path) + '/')
+    graph = shape_parser.parse_shapes_from_dir(shapes_path + '/')
     prettify_graph(graph)
 
     return render_template(
         'shaclviewer/graph_2d.jinja2',
         graph_json=_graph_to_json(graph),
+        path=_canonical_path(shapes_path),
         endpoints=_allowed_endpoints(),
     )
 
 
 @bp.route("/")
 def home_page():
-    path = request.args.get('path')
-    if path is None:
-        path = "/"
-    else:
-        path = path + "/"
-    full_path = _resolve_shapes_path(path) + "/"
+    shapes_path = _resolve_shapes_path(request.args.get('path'))
+    path = _canonical_path(shapes_path).rstrip('/')
+    full_path = shapes_path + "/"
 
     folders = sorted(os.listdir(full_path))
     data = []
@@ -209,7 +222,7 @@ def home_page():
         data.append({
             "isNetwork": is_network,
             "name": name,
-            "dir": path + name,
+            "dir": path + "/" + name,
             "filecount": len(os.listdir(full_path + name))
         })
 

@@ -10,14 +10,14 @@
 {% endblock %}
 
 {% block title %}
-    <title>{{ request.args.get("path") | escape }} Graph</title>
+    <title>{{ path | escape }} Graph</title>
 {% endblock %}
 
 {% block body %}
     <script type="application/json" id="shacl-config">
     {
         "graph":      {{ graph_json | tojson }},
-        "path":       {{ request.args.get("path") | tojson }},
+        "path":       {{ path | tojson }},
         "altViewUrl": {% block alt_view_url %}"#"{% endblock %},
         "endpoints":  {{ endpoints | tojson }},
         "urls": {
