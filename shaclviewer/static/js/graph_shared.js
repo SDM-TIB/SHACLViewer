@@ -12,6 +12,10 @@
 import { BootstrapTreeView } from 'simple-treeview';
 import { buildDataTableHtml, escapeHtml } from './html.js';
 
+// The server only accepts POST requests with this header, which a page of another
+// origin cannot make a browser send (protection against cross-site request forgery).
+const REQUEST_HEADERS = { 'X-Requested-With': 'XMLHttpRequest' };
+
 const nodes        = [];
 const links        = [];
 const nodesById    = {};
@@ -665,6 +669,7 @@ export function initAll(Graph, config, { updateNode3d, focusNode, updateLinkDist
         const request_validation = $.ajax({
             url:  config.urls.validation,
             type: 'POST',
+            headers: REQUEST_HEADERS,
             data: requestConfig,
             success(data) {
                 saveToCache(document.getElementById('endpointInputBox').id, endpoint);
@@ -697,6 +702,7 @@ export function initAll(Graph, config, { updateNode3d, focusNode, updateLinkDist
         $.ajax({
             url:  config.urls.reduce,
             type: 'POST',
+            headers: REQUEST_HEADERS,
             data: requestConfig,
             success(data) {
                 data.shapes.forEach(shapeId => {
@@ -1125,7 +1131,7 @@ export function initAll(Graph, config, { updateNode3d, focusNode, updateLinkDist
         const formData = new FormData();
         formData.append('query',    getQueryString(shape, id));
         formData.append('endpoint', endpoint);
-        fetch(new Request(config.urls.dataNode, { method: 'POST', body: formData }))
+        fetch(new Request(config.urls.dataNode, { method: 'POST', headers: REQUEST_HEADERS, body: formData }))
             .then(res  => res.json())
             .then(res  => callbackSuccess(res))
             .catch(err => {

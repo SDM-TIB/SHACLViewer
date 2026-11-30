@@ -50,6 +50,23 @@ def _run_access_check():
         return check()
 
 
+# Requests that change something or make the server send requests (POST) must
+# carry this header, which the pages of the viewer always send (see
+# REQUEST_HEADERS in graph_shared.js). A page of another origin cannot make a
+# browser send it with a form, and sending it with fetch() or XMLHttpRequest
+# requires a CORS preflight, which the viewer does not answer. This protects
+# against requests that a third-party page makes with the cookies of the user,
+# provided that the host application does not allow other origins via CORS.
+CSRF_HEADER = ('X-Requested-With', 'XMLHttpRequest')
+
+
+@bp.before_request
+def _check_csrf():
+    if request.method not in ('GET', 'HEAD', 'OPTIONS') \
+            and request.headers.get(CSRF_HEADER[0]) != CSRF_HEADER[1]:
+        abort(403)
+
+
 def _normalize_endpoint(url):
     return url.strip().rstrip('/')
 

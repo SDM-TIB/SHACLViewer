@@ -70,7 +70,8 @@ The environment variables are used if the option is neither given to `init_app` 
 >
 > Use `access_check` to restrict who can use the viewer.
 > It is called before every request to the viewer and works like a Flask `before_request` function.
-> The viewer does not implement CSRF protection; if your application authenticates with cookies, check the `Origin` header or the CSRF token in `access_check`.
+> The API routes (`POST`) only accept requests with the header `X-Requested-With: XMLHttpRequest`, which the pages of the viewer send, so that other websites cannot make a logged-in user's browser use them.
+> Other clients need to send it, too. This relies on your application not allowing other origins via CORS for the URLs of the viewer.
 
 ## Publications
 The underlying work is reported in:
