@@ -21,6 +21,7 @@ import {
     isDarkMode,
     isDataGraphMode,
 } from 'graph_shared';
+import { escapeHtml, pathQuery } from './html.js';
 
 const config = JSON.parse(document.getElementById('shacl-config').textContent);
 buildGraphData(config.graph);
@@ -157,10 +158,10 @@ isGraphInit = true;
 
 document.querySelector('#navigationBar').innerHTML =
     `<li class="nav-item active">` +
-    `<a class="nav-link" href="?path=${config.path}">2D <span class="sr-only">(current)</span></a>` +
+    `<a class="nav-link" href="${pathQuery(config.path)}">2D <span class="sr-only">(current)</span></a>` +
     `</li>` +
     `<li class="nav-item">` +
-    `<a class="nav-link" href="${config.altViewUrl}?path=${config.path}">3D</a>` +
+    `<a class="nav-link" href="${escapeHtml(config.altViewUrl)}${pathQuery(config.path)}">3D</a>` +
     `</li>`;
 
 initAll(Graph, config, { updateNode3d, focusNode, updateLinkDistance });

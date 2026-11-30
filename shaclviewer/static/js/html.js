@@ -15,6 +15,15 @@ export function escapeHtml(value) {
 }
 
 /**
+ * Returns the query string that selects a shape schema by its path, ready to
+ * be used in the href of a link in HTML: the path is URL-encoded (slashes are
+ * kept, as they are in the links of the server) and then HTML-escaped.
+ */
+export function pathQuery(path) {
+    return '?path=' + escapeHtml(encodeURIComponent(path ?? '').replace(/%2F/g, '/'));
+}
+
+/**
  * Builds the HTML of the table listing the validated data of a shape.
  *
  * @param {string[]}   columns   names of the columns
