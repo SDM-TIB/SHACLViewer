@@ -648,7 +648,8 @@ export function initAll(Graph, config, { updateNode3d, focusNode, updateLinkDist
                 400: ': Invalid request [400].',
                 403: ': The endpoint is not allowed [403].',
                 404: ': Requested page not found. [404]',
-                500: ': Internal Server Error [500].'
+                500: ': Internal Server Error [500].',
+                504: ': The server did not answer in time [504].'
             };
             const exceptionMap = {
                 parsererror: ': Requested JSON parse failed.',
@@ -1132,11 +1133,18 @@ export function initAll(Graph, config, { updateNode3d, focusNode, updateLinkDist
         formData.append('query',    getQueryString(shape, id));
         formData.append('endpoint', endpoint);
         fetch(new Request(config.urls.dataNode, { method: 'POST', headers: REQUEST_HEADERS, body: formData }))
-            .then(res  => res.json())
+            .then(res  => {
+                if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });
+                return res.json();
+            })
             .then(res  => callbackSuccess(res))
             .catch(err => {
                 console.error(err);
-                $('#flash').append(window.flashMessage('There has been an error, please, check the logs.', 'danger'));
+                const message = {
+                    403: 'The endpoint is not allowed.',
+                    504: 'The endpoint did not answer in time.'
+                }[err.status] || 'There has been an error, please, check the logs.';
+                $('#flash').append(window.flashMessage(message, 'danger'));
                 callbackFail();
             });
     }

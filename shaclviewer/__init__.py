@@ -1,5 +1,6 @@
 import os
 import tempfile
+import urllib.error
 from urllib.parse import urlsplit
 
 from SPARQLWrapper import SPARQLWrapper, JSON
@@ -19,6 +20,7 @@ bp = Blueprint(
 
 DEFAULT_SHAPES_DIR = '/shapes'
 DEFAULT_OUTPUT_DIR = os.path.join(tempfile.gettempdir(), 'shaclviewer-output')
+DEFAULT_ENDPOINT_TIMEOUT = 60  # seconds
 
 # The shaclAPI reads many more parameters than the viewer needs. They control,
 # e.g., the config file to load (any JSON file on the server), the memory
@@ -269,12 +271,22 @@ def get_data_node():
     sparql = SPARQLWrapper(endpoint)
     sparql.setQuery(query)
     sparql.setReturnFormat(JSON)
-    results = sparql.queryAndConvert()
+    timeout = current_app.config['SHACLVIEWER_ENDPOINT_TIMEOUT']
+    if timeout:
+        sparql.setTimeout(int(timeout))
+    try:
+        results = sparql.queryAndConvert()
+    except TimeoutError:
+        abort(504)
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, TimeoutError):  # urllib wraps the timeout of connecting
+            abort(504)
+        raise
     return jsonify(results)
 
 
 def init_app(app, url_prefix='/shaclviewer', shapes_dir=None, output_dir=None, allowed_endpoints=None,
-             access_check=None):
+             access_check=None, endpoint_timeout=None):
     """Mount the SHACLViewer into an existing Flask application.
 
     :param app: the Flask application to register the viewer with
@@ -295,6 +307,13 @@ def init_app(app, url_prefix='/shaclviewer', shapes_dir=None, output_dir=None, a
                        address it can reach. Defaults to the comma-separated
                        URLs in the environment variable
                        SHACLVIEWER_ALLOWED_ENDPOINTS, if set and not empty.
+    :param endpoint_timeout: how long, in seconds, the server waits for a
+                       SPARQL endpoint when it queries the data of a node, for
+                       connecting and again for each further piece of the
+                       answer; 0 means no limit. Defaults to the environment
+                       variable SHACLVIEWER_ENDPOINT_TIMEOUT or, if unset,
+                       60. It does not apply to the validation, which the
+                       shaclAPI runs without a time limit.
     :param access_check: function without arguments that is called before
                        every request to the viewer (pages, API, and static
                        files). It works like a Flask `before_request`
@@ -317,6 +336,14 @@ def init_app(app, url_prefix='/shaclviewer', shapes_dir=None, output_dir=None, a
     elif 'SHACLVIEWER_ALLOWED_ENDPOINTS' not in app.config:
         from_env = os.environ.get('SHACLVIEWER_ALLOWED_ENDPOINTS', '')
         app.config['SHACLVIEWER_ALLOWED_ENDPOINTS'] = [e.strip() for e in from_env.split(',') if e.strip()] or None
+    if endpoint_timeout is not None:
+        app.config['SHACLVIEWER_ENDPOINT_TIMEOUT'] = endpoint_timeout
+    elif 'SHACLVIEWER_ENDPOINT_TIMEOUT' not in app.config:
+        try:
+            app.config['SHACLVIEWER_ENDPOINT_TIMEOUT'] = int(
+                os.environ.get('SHACLVIEWER_ENDPOINT_TIMEOUT', DEFAULT_ENDPOINT_TIMEOUT))
+        except ValueError:
+            raise ValueError('SHACLVIEWER_ENDPOINT_TIMEOUT must be a number of seconds') from None
     if access_check is not None:
         app.config['SHACLVIEWER_ACCESS_CHECK'] = access_check
     app.register_blueprint(bp, url_prefix=url_prefix)
@@ -326,7 +353,7 @@ def create_app(**config):
     """Create a standalone Flask application serving only the SHACLViewer.
 
     Keyword arguments (`shapes_dir`, `output_dir`, `allowed_endpoints`,
-    `access_check`) are passed to `init_app`.
+    `access_check`, `endpoint_timeout`) are passed to `init_app`.
     """
     # The blueprint ships its own static files, so the app needs none.
     app = Flask(__name__, static_folder=None)

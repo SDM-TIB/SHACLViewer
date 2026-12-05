@@ -56,6 +56,7 @@ shaclviewer.init_app(
 | `shapes_dir`        | `SHACLVIEWER_SHAPES_DIR`         | `/shapes`                  |
 | `output_dir`        | `SHACLVIEWER_OUTPUT_DIR`         | in the temporary directory |
 | `allowed_endpoints` | `SHACLVIEWER_ALLOWED_ENDPOINTS`  | any http(s) endpoint       |
+| `endpoint_timeout`  | `SHACLVIEWER_ENDPOINT_TIMEOUT`   | 60 (seconds, 0: no limit)  |
 | `access_check`      | –                                | none                       |
 
 The environment variables are used if the option is neither given to `init_app` nor set in `app.config` (as `SHACLVIEWER_*`).
@@ -67,6 +68,10 @@ The environment variables are used if the option is neither given to `init_app` 
 > When embedding the viewer, or running it for users you do not trust, set `allowed_endpoints`.
 > The viewer only forwards SPARQL `SELECT` queries and takes nothing but the endpoint, the target query, and the target shape from the browser;
 > shape schemas are only read from `shapes_dir`.
+>
+> `endpoint_timeout` limits how long the server waits for an endpoint when it queries the data of a node, so that an endpoint that does not answer cannot block a worker forever.
+> It is the time for connecting and for each further piece of the answer, not for the answer as a whole.
+> The validation is run by the shaclAPI, which has no time limit; set a request timeout in the server you run the application with (e.g., `--timeout` of gunicorn).
 >
 > Use `access_check` to restrict who can use the viewer.
 > It is called before every request to the viewer and works like a Flask `before_request` function.
