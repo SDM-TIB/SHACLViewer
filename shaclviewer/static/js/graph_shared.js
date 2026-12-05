@@ -637,7 +637,7 @@ export function initAll(Graph, config, { updateNode3d, focusNode, updateLinkDist
 
         const requestConfig = {
             external_endpoint: endpoint,
-            query:             `PREFIX ub:<http://swat.cse.lehigh.edu/onto/univ-bench.owl#> PREFIX :<http://example.com/>${node.query}`,
+            query:             node.query,
             path:              config.path,
             targetShape:       node.id.replace('&lt;', '<').replace('&gt;', '>')
         };
