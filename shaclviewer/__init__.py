@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 from SPARQLWrapper import SPARQLWrapper, JSON
 from flask import Blueprint, Flask, abort, current_app, jsonify, render_template, request
 from rdflib.plugins.sparql.parser import parseQuery
-from shaclapi.api import validation_and_statistics, only_reduce_shape_schema
 
 from shaclviewer.shacl import prettify_graph
 from shaclviewer.shacl.ShapeParser import ShapeParser, SHAPE_FILE_EXTENSIONS
@@ -128,6 +127,18 @@ def _is_select_query(query):
         return parseQuery(query)[1].name == 'SelectQuery'
     except Exception:
         return False
+
+
+def _shaclapi():
+    """The API of the shaclAPI. It is imported when it is needed for the first time.
+
+    Importing it creates multiprocessing primitives, which fixes the start method of
+    multiprocessing for the whole process. If that happened when the viewer is imported,
+    the application that the viewer is mounted into could no longer choose the start
+    method (multiprocessing.set_start_method() would raise a RuntimeError).
+    """
+    from shaclapi import api
+    return api
 
 
 def _is_shape_file(path):
@@ -277,12 +288,14 @@ def home_page():
 
 @bp.route('/validation', methods=['POST'])
 def validation_shacl_api():
-    return validation_and_statistics(_shaclapi_params())
+    params = _shaclapi_params()  # before the import: a bad request does not need the shaclAPI
+    return _shaclapi().validation_and_statistics(params)
 
 
 @bp.route('/reduce', methods=['POST'])
 def reduce_shacl_api():
-    node_order = only_reduce_shape_schema(_shaclapi_params())
+    params = _shaclapi_params()
+    node_order = _shaclapi().only_reduce_shape_schema(params)
     return jsonify({'shapes': node_order})
 
 
