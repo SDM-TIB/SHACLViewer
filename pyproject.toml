@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shaclviewer"
+version = "0.1.0"
+description = "Web application for interactive visualizations of SHACL shape schemas"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Flask",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+]
+# the dependencies are listed in requirements.txt only
+dynamic = ["dependencies"]
+
+[project.urls]
+Homepage = "https://github.com/SDM-TIB/SHACLViewer"
+Repository = "https://github.com/SDM-TIB/SHACLViewer.git"
+Issues = "https://github.com/SDM-TIB/SHACLViewer/issues"
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["shaclviewer*"]
+
+# the front-end libraries in static/ are part of the repository, no Node.js is needed to install
+[tool.setuptools.package-data]
+shaclviewer = ["templates/**/*", "static/**/*"]

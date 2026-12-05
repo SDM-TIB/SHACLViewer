@@ -30,7 +30,8 @@ make example-stop
 ```
 
 ## Embedding into another Flask application
-The SHACLViewer is a Flask blueprint and can be mounted into an existing application instead of running its own server:
+The SHACLViewer is a Flask blueprint and can be mounted into an existing application instead of running its own server.
+Install it with `pip install git+https://github.com/SDM-TIB/SHACLViewer` (or `pip install .` in a clone) and mount it:
 
 ```python
 from flask import Flask, abort
