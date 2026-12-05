@@ -11,6 +11,9 @@
 {% block body %}
     <div class="main">
         <h2>SHACL Network List</h2>
+        {% if not data %}
+            <p>No shape schemas found.</p>
+        {% endif %}
         {% for item in data %}
             {% if item.isNetwork %}
                 <div class="card">

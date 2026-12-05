@@ -9,7 +9,7 @@ from rdflib.plugins.sparql.parser import parseQuery
 from shaclapi.api import validation_and_statistics, only_reduce_shape_schema
 
 from shaclviewer.shacl import prettify_graph
-from shaclviewer.shacl.ShapeParser import ShapeParser
+from shaclviewer.shacl.ShapeParser import ShapeParser, SHAPE_FILE_EXTENSIONS
 
 bp = Blueprint(
     'shaclviewer', __name__,
@@ -39,7 +39,10 @@ def _resolve_shapes_path(path):
     """Resolve a user-supplied sub-path under the shapes directory, rejecting
     any attempt (e.g. via '../') to escape outside of it."""
     shapes_dir = _shapes_dir()
-    candidate = os.path.realpath(os.path.join(shapes_dir, (path or '').strip('/')))
+    try:
+        candidate = os.path.realpath(os.path.join(shapes_dir, (path or '').strip('/')))
+    except ValueError:  # e.g., an embedded null byte
+        abort(400)
     if candidate != shapes_dir and not candidate.startswith(shapes_dir + os.sep):
         abort(400)
     return candidate
@@ -127,6 +130,21 @@ def _is_select_query(query):
         return False
 
 
+def _is_shape_file(path):
+    return os.path.isfile(path) and os.path.splitext(path)[1].lower() in SHAPE_FILE_EXTENSIONS
+
+
+def _shape_schema_path(request_path):
+    """Resolve the `path` parameter to a directory that contains shapes, as
+    the views of the graphs need it; the response is 404 for anything else
+    (a path that does not exist, a file, or a directory without shapes)."""
+    shapes_path = _resolve_shapes_path(request_path)
+    if not any(_is_shape_file(os.path.join(root, file))
+               for root, _, files in os.walk(shapes_path) for file in files):
+        abort(404)
+    return shapes_path
+
+
 def _canonical_path(resolved):
     """The path of a resolved directory relative to the shapes directory, in
     the form used in URLs (e.g., '/LUBM'; '/' for the shapes directory).
@@ -197,7 +215,7 @@ def _graph_to_json(graph):
 
 @bp.route("/graph3d")
 def graph3d():
-    shapes_path = _resolve_shapes_path(request.args.get('path'))
+    shapes_path = _shape_schema_path(request.args.get('path'))
     shape_parser = ShapeParser()
     graph = shape_parser.parse_shapes_from_dir(shapes_path + '/')
     prettify_graph(graph)
@@ -212,7 +230,7 @@ def graph3d():
 
 @bp.route("/graph2d")
 def graph2d():
-    shapes_path = _resolve_shapes_path(request.args.get('path'))
+    shapes_path = _shape_schema_path(request.args.get('path'))
     shape_parser = ShapeParser()
     graph = shape_parser.parse_shapes_from_dir(shapes_path + '/')
     prettify_graph(graph)
@@ -228,21 +246,30 @@ def graph2d():
 @bp.route("/")
 def home_page():
     shapes_path = _resolve_shapes_path(request.args.get('path'))
+    if not os.path.isdir(shapes_path):
+        abort(404)
     path = _canonical_path(shapes_path).rstrip('/')
-    full_path = shapes_path + "/"
 
-    folders = sorted(os.listdir(full_path))
     data = []
-    for name in folders:
-        is_network = True
-        directory = os.listdir(full_path + name)[0]
-        if os.path.isdir(full_path + name + "/" + directory):
-            is_network = False
+    for name in sorted(os.listdir(shapes_path)):
+        directory = os.path.join(shapes_path, name)
+        if name.startswith('.') or not os.path.isdir(directory):
+            continue
+        entries = [os.path.join(directory, entry) for entry in sorted(os.listdir(directory))
+                   if not entry.startswith('.')]
+        shape_files = [entry for entry in entries if _is_shape_file(entry)]
+        folders = [entry for entry in entries if os.path.isdir(entry)]
+        if shape_files:
+            is_network, count = True, len(shape_files)
+        elif folders:
+            is_network, count = False, len(folders)
+        else:  # neither shapes nor folders to look into
+            continue
         data.append({
             "isNetwork": is_network,
             "name": name,
             "dir": path + "/" + name,
-            "filecount": len(os.listdir(full_path + name))
+            "filecount": count
         })
 
     return render_template('shaclviewer/home.jinja2', data=data)

@@ -6,6 +6,10 @@ import os
 from TravSHACL.core.ShapeParser import ShapeParser as ShapeParserTravSHACL
 
 
+# the formats of shape schemas: Turtle (SHACL) and the JSON format introduced by Corman et al.
+SHAPE_FILE_EXTENSIONS = ('.ttl', '.json')
+
+
 class ShapeParser(ShapeParserTravSHACL):
     def __init__(self):
         super().__init__()
@@ -17,7 +21,7 @@ class ShapeParser(ShapeParserTravSHACL):
             for file in files:
                 file_path = os.path.join(root, file)
                 file_extension = os.path.splitext(file_path)[1].lower()
-                if file_extension == '.ttl' or file_extension == '.json':
+                if file_extension in SHAPE_FILE_EXTENSIONS:
                     file_extensions.add(file_extension)
         if len(file_extensions) != 1:
             raise ValueError('SHACL shape format cannot be determined from: ' + str(file_extensions))
